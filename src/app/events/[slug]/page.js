@@ -10,22 +10,13 @@ import { use, useEffect, useState } from "react";
 import EventInfoCard from "@/components/EventInfoCard/EventInfoCard";
 import { EventCard } from "@/components/EventCard/EventCard";
 
+import EditEventModal from '@/components/EventModals/EditEventModal';
+import DeleteEventModal from '@/components/EventModals/DeleteEventModal';
+
+import { Pencil, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+
 const PLACEHOLDER_IMAGE = "/event_card_1.png";
-
-// ============================================
-// REMOVED: HARDCODED EVENT DATA
-// ============================================
-
-// const allEvents = [
-//   ...
-// ];
-
-// Event data is now fetched from MariaDB
-// through the events API.
-
-// ============================================
-// HELPER FUNCTIONS
-// ============================================
 
 // ADDED: Parse API response
 async function readApiResponse(response) {
@@ -211,17 +202,10 @@ export default function EventDetailPage({ params }) {
   const [moreEventsError, setMoreEventsError] =
     useState("");
 
-  // ============================================
-  // REMOVED: HARDCODED EVENT LOOKUP
-  // ============================================
+  const [manageModal, setManageModal] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  // const event =
-  //   allEvents.find((e) => e.slug === slug)
-  //   ?? allEvents[0];
-
-  // ============================================
-  // GET EVENT BY SLUG
-  // ============================================
+  const router = useRouter();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -277,7 +261,7 @@ export default function EventDetailPage({ params }) {
     // Cancel outdated requests when slug changes
     return () => controller.abort();
 
-  }, [slug]);
+  }, [slug, refreshKey]);
 
   // ============================================
   // GET MORE EVENTS
@@ -426,6 +410,46 @@ export default function EventDetailPage({ params }) {
           </span>
         </nav>
 
+        <div
+          className="
+            mt-6 grid grid-cols-1 gap-3
+            sm:grid-cols-2 xl:flex xl:flex-wrap
+          "
+        >
+          <button
+            type="button"
+            onClick={() => setManageModal('edit')}
+            className="
+              inline-flex items-center justify-center gap-2.5
+              min-h-[52px] min-w-0 xl:min-w-[180px]
+              rounded-lg bg-[#2867AD]
+              px-6 py-3 text-base font-medium text-white
+              cursor-pointer transition-colors duration-200
+              hover:bg-[#20558F]
+            "
+          >
+            <Pencil size={20} />
+            Edit Event
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setManageModal('delete')}
+            className="
+              inline-flex items-center justify-center gap-2.5
+              min-h-[52px] min-w-0 xl:min-w-[180px]
+              rounded-lg border border-red-600
+              bg-white px-6 py-3
+              text-base font-medium text-red-600
+              cursor-pointer transition-colors duration-200
+              hover:bg-red-50
+            "
+          >
+            <Trash2 size={20} />
+            Delete Event
+          </button>
+        </div>
+
         {/* ============================================
             HEADER ROW
             ============================================ */}
@@ -537,6 +561,32 @@ export default function EventDetailPage({ params }) {
 
         </div>
       </div>
+
+      {/* Edit Event Modal */}
+        {manageModal === "edit" && event && (
+          <EditEventModal
+            event={event}
+            onClose={() => setManageModal(null)}
+            onSaved={() => {
+              console.log("Refreshing event details");
+
+              setManageModal(null);
+              setRefreshKey((prev) => prev + 1);
+            }}
+          />
+        )}
+
+        {/* Delete Event Modal */}
+        {manageModal === 'delete' && event && (
+          <DeleteEventModal
+            event={event}
+            onClose={() => setManageModal(null)}
+            onDeleted={() => {
+              setManageModal(null);
+              router.push('/events');
+            }}
+          />
+        )}
 
       {/* ============================================
           MORE EVENTS
