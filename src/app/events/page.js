@@ -473,12 +473,23 @@ export default function EventsPage() {
           HERO SECTION
           ============================================ */}
 
-      <section
-        className="relative flex flex-col items-center justify-center w-full min-h-[420px] sm:min-h-[480px] lg:min-h-[594px] bg-cover bg-center bg-no-repeat px-4 sm:px-6 lg:px-8 py-12 md:py-16 text-center"
-        style={{
-          backgroundImage: "url('/events_header.png')",
-        }}
-      >
+        <section
+          className="
+            relative flex flex-col items-center justify-center
+            w-full min-h-[420px] sm:min-h-[480px] lg:min-h-[594px]
+            bg-cover bg-center bg-no-repeat
+            px-4 sm:px-6 lg:px-8 py-12 md:py-16 text-center
+          "
+          style={{
+            backgroundImage: `
+              linear-gradient(
+                rgba(0, 0, 0, 0.6),
+                rgba(0, 0, 0, 0.6)
+              ),
+              url('/events_header.jpeg')
+            `,
+          }}
+        >
         <div className="relative z-10 w-full min-w-0 max-w-6xl mx-auto">
           <h1 className="font-bold text-white tracking-tight text-3xl sm:text-4xl md:text-5xl lg:text-[64px] leading-tight">
             <span className="block">
