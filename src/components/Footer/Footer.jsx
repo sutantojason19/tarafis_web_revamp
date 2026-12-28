@@ -102,7 +102,7 @@ export default function Footer() {
 
               <li>
                 <Link
-                  href="/contact"
+                  href="/contacts"
                   className="hover:text-white transition-colors"
                 >
                   Contact Us
