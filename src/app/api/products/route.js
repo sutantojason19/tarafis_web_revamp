@@ -3,12 +3,13 @@ import { requireAuth } from "@/lib/requireAuth";
 
 // ============================================
 // POST /api/products
-// Create product + features + specs
+// Create product + features + specs + video URL
 // ============================================
 
 export async function POST(request) {
-   
+
   const access = await requireAuth();
+
   if (access.error) {
     return access.error;
   }
@@ -27,17 +28,21 @@ export async function POST(request) {
       imageKey = null,
       features = [],
       specs = [],
+      video_url = null, // NEW
     } = body;
 
+    // ==========================================
     // Basic validation
-    if (!name?.trim()) {
+    // ==========================================
+
+    if (typeof name !== "string" || !name.trim()) {
       return Response.json(
         { error: "Product name is required" },
         { status: 400 }
       );
     }
 
-    if (!slug?.trim()) {
+    if (typeof slug !== "string" || !slug.trim()) {
       return Response.json(
         { error: "Product slug is required" },
         { status: 400 }
@@ -51,13 +56,67 @@ export async function POST(request) {
       );
     }
 
+    // ==========================================
+    // NEW: Validate optional video URL
+    // ==========================================
+
+    let validatedVideoUrl = null;
+
+    if (video_url !== null) {
+
+      if (typeof video_url !== "string") {
+        return Response.json(
+          { error: "Video URL must be a string" },
+          { status: 400 }
+        );
+      }
+
+      validatedVideoUrl = video_url.trim() || null;
+    }
+
+    if (validatedVideoUrl) {
+
+      if (validatedVideoUrl.length > 1000) {
+        return Response.json(
+          {
+            error: "Video URL must not exceed 1000 characters",
+          },
+          { status: 400 }
+        );
+      }
+
+      try {
+        const parsedUrl = new URL(validatedVideoUrl);
+
+        if (parsedUrl.protocol !== "https:") {
+          throw new Error("Invalid protocol");
+        }
+
+        if (parsedUrl.username || parsedUrl.password) {
+          throw new Error("URL credentials are not allowed");
+        }
+
+      } catch {
+        return Response.json(
+          { error: "Please enter a valid HTTPS video URL" },
+          { status: 400 }
+        );
+      }
+    }
+
+    // ==========================================
+    // Establish database connection
+    // ==========================================
+
     conn = await pool.getConnection();
 
     await conn.beginTransaction();
 
-    // -----------------------------
+    // ==========================================
     // 1. Insert product
-    // -----------------------------
+    // ==========================================
+
+    // UPDATED: Added video_url column and parameter
 
     const productResult = await conn.query(
       `
@@ -67,9 +126,10 @@ export async function POST(request) {
           description,
           product_type,
           product_category,
-          image_key
+          image_key,
+          video_url
         )
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `,
       [
         name.trim(),
@@ -78,14 +138,15 @@ export async function POST(request) {
         productType,
         productCategory,
         imageKey,
+        validatedVideoUrl, // NEW
       ]
     );
 
     const productId = Number(productResult.insertId);
 
-    // -----------------------------
+    // ==========================================
     // 2. Insert features
-    // -----------------------------
+    // ==========================================
 
     for (let i = 0; i < features.length; i++) {
       const feature = features[i];
@@ -105,9 +166,9 @@ export async function POST(request) {
       );
     }
 
-    // -----------------------------
+    // ==========================================
     // 3. Insert specifications
-    // -----------------------------
+    // ==========================================
 
     for (let i = 0; i < specs.length; i++) {
       const spec = specs[i];
@@ -144,7 +205,9 @@ export async function POST(request) {
       },
       { status: 201 }
     );
+
   } catch (error) {
+
     if (conn) {
       await conn.rollback();
     }
@@ -163,8 +226,11 @@ export async function POST(request) {
       { error: "Failed to create product" },
       { status: 500 }
     );
+
   } finally {
+
     if (conn) conn.release();
+
   }
 }
 

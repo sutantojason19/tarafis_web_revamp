@@ -3,7 +3,6 @@ import pool from "@/lib/db";
 // ==========================================
 // GET /api/products/related/:id
 // ==========================================
-
 export async function GET(request, { params }) {
   let conn;
 

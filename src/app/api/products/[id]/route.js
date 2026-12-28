@@ -130,10 +130,12 @@ return Response.json({
 // ==========================================
 // PUT /api/products/:id
 // ==========================================
+
 export async function PUT(request, { params }) {
   let conn;
 
   const access = await requireAuth();
+
   if (access.error) {
     return access.error;
   }
@@ -160,25 +162,107 @@ export async function PUT(request, { params }) {
       imageKey = null,
       features = [],
       specs = [],
+      video_url, // NEW
     } = body;
 
-    if (!name?.trim() || !slug?.trim()) {
+    // ==========================================
+    // Basic validation
+    // ==========================================
+
+    if (
+      typeof name !== "string" ||
+      typeof slug !== "string" ||
+      !name.trim() ||
+      !slug.trim()
+    ) {
       return Response.json(
         { error: "Name and slug are required" },
         { status: 400 }
       );
     }
 
+    // NEW: Validate features and specs
+
+    if (!Array.isArray(features) || !Array.isArray(specs)) {
+      return Response.json(
+        { error: "Features and specs must be arrays" },
+        { status: 400 }
+      );
+    }
+
+    // ==========================================
+    // NEW: Validate optional video URL
+    // ==========================================
+
+    let validatedVideoUrl = null;
+
+    const hasVideoUrl = Object.prototype.hasOwnProperty.call(
+      body,
+      "video_url"
+    );
+
+    if (hasVideoUrl && video_url !== null) {
+
+      if (typeof video_url !== "string") {
+        return Response.json(
+          { error: "Video URL must be a string" },
+          { status: 400 }
+        );
+      }
+
+      validatedVideoUrl = video_url.trim() || null;
+    }
+
+    if (validatedVideoUrl) {
+
+      if (validatedVideoUrl.length > 1000) {
+        return Response.json(
+          {
+            error: "Video URL must not exceed 1000 characters",
+          },
+          { status: 400 }
+        );
+      }
+
+      try {
+        const parsedUrl = new URL(validatedVideoUrl);
+
+        if (parsedUrl.protocol !== "https:") {
+          throw new Error("Invalid protocol");
+        }
+
+        if (parsedUrl.username || parsedUrl.password) {
+          throw new Error("URL credentials are not allowed");
+        }
+
+      } catch {
+        return Response.json(
+          { error: "Please enter a valid HTTPS video URL" },
+          { status: 400 }
+        );
+      }
+    }
+
+    // ==========================================
+    // Establish database connection
+    // ==========================================
+
     conn = await pool.getConnection();
 
     await conn.beginTransaction();
 
-    // Make sure product exists
+    // ==========================================
+    // 1. Make sure product exists
+    // ==========================================
+
+    // UPDATED: Retrieve existing video URL
+
     const existing = await conn.query(
       `
-        SELECT id
+        SELECT id, video_url
         FROM products
         WHERE id = ?
+        FOR UPDATE
       `,
       [productId]
     );
@@ -192,7 +276,18 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Update main product
+    // NEW: Preserve existing video URL if omitted
+
+    const finalVideoUrl = hasVideoUrl
+      ? validatedVideoUrl
+      : existing[0].video_url;
+
+    // ==========================================
+    // 2. Update main product
+    // ==========================================
+
+    // UPDATED: Include video_url in UPDATE query
+
     await conn.query(
       `
         UPDATE products
@@ -202,7 +297,8 @@ export async function PUT(request, { params }) {
           description = ?,
           product_type = ?,
           product_category = ?,
-          image_key = ?
+          image_key = ?,
+          video_url = ?
         WHERE id = ?
       `,
       [
@@ -212,11 +308,15 @@ export async function PUT(request, { params }) {
         productType,
         productCategory,
         imageKey,
+        finalVideoUrl, // NEW
         productId,
       ]
     );
 
-    // Delete old features
+    // ==========================================
+    // 3. Delete old features
+    // ==========================================
+
     await conn.query(
       `
         DELETE FROM product_features
@@ -225,7 +325,10 @@ export async function PUT(request, { params }) {
       [productId]
     );
 
-    // Delete old specs
+    // ==========================================
+    // 4. Delete old specifications
+    // ==========================================
+
     await conn.query(
       `
         DELETE FROM product_specs
@@ -234,7 +337,10 @@ export async function PUT(request, { params }) {
       [productId]
     );
 
-    // Insert new features
+    // ==========================================
+    // 5. Insert new features
+    // ==========================================
+
     for (let i = 0; i < features.length; i++) {
       const feature = features[i];
 
@@ -253,7 +359,10 @@ export async function PUT(request, { params }) {
       );
     }
 
-    // Insert new specs
+    // ==========================================
+    // 6. Insert new specifications
+    // ==========================================
+
     for (let i = 0; i < specs.length; i++) {
       const spec = specs[i];
 
@@ -280,19 +389,34 @@ export async function PUT(request, { params }) {
       );
     }
 
+    // ==========================================
+    // 7. Commit transaction
+    // ==========================================
+
     await conn.commit();
 
     return Response.json({
       message: "Product updated successfully",
       id: productId,
+      video_url: finalVideoUrl, // NEW
     });
 
   } catch (error) {
+
     if (conn) {
       await conn.rollback();
     }
 
     console.error("PUT product error:", error);
+
+    // NEW: Handle duplicate slug
+
+    if (error.code === "ER_DUP_ENTRY") {
+      return Response.json(
+        { error: "A product with this slug already exists" },
+        { status: 409 }
+      );
+    }
 
     return Response.json(
       { error: "Failed to update product" },
@@ -300,7 +424,9 @@ export async function PUT(request, { params }) {
     );
 
   } finally {
+
     if (conn) conn.release();
+
   }
 }
 

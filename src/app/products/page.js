@@ -266,6 +266,7 @@ export default function ProductsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
 
   // REPLACED: Only the session status is needed here.
   const { status } = useSession();
@@ -362,6 +363,7 @@ const filteredProducts = useMemo(() => {
     setSpecs([]);
     setImageFile(null);
     setFormError("");
+    setVideoUrl("");
   }
 
   function closeModal() {
@@ -375,202 +377,167 @@ const filteredProducts = useMemo(() => {
   // POST /api/products
   // ============================================
 
-  
-async function handleSubmit(event) {
-  event.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
 
-  if (submitting) {
-    console.warn("[SUBMIT] Already submitting");
-    return;
-  }
+    if (submitting) return;
 
-  console.group("PRODUCT CREATION DEBUG");
+    let currentStep = "initialization";
+    let productCreated = false;
 
-  let currentStep = "initialization";
-  let productCreated = false;
-
-  setSubmitting(true);
-  setFormError("");
-  setSuccessMessage("");
-
-  try {
-    // ==========================================
-    // STEP 1: Validate authentication and name
-    // ==========================================
-    currentStep = "validation";
-
-    if (!isLoggedIn) {
-      throw new Error(
-        "You must be logged in to add products"
-      );
-    }
-
-    if (!name.trim()) {
-      throw new Error("Product name is required");
-    }
-
-    const slug = createSlug(name);
-
-    if (!slug) {
-      throw new Error("Invalid product name");
-    }
-
-    // ==========================================
-    // STEP 2: Format features
-    // ==========================================
-    currentStep = "formatting features";
-
-
-    const formattedFeatures = features
-      .filter(
-        (feature) =>
-          typeof feature === "string" &&
-          feature.trim()
-      )
-      .map((feature) => feature.trim());
-
-    // ==========================================
-    // STEP 3: Format specifications
-    // ==========================================
-    currentStep = "formatting specifications";
-
-    const formattedSpecs = specs.map((spec) => {
-      if (
-        spec &&
-        typeof spec === "object" &&
-        !Array.isArray(spec)
-      ) {
-        return {
-          key: String(spec.key ?? "").trim(),
-          value: String(spec.value ?? "").trim(),
-        };
-      }
-
-      if (typeof spec === "string") {
-        const separatorIndex = spec.indexOf(":");
-
-        if (separatorIndex === -1) {
-          return null;
-        }
-
-        return {
-          key: spec.slice(0, separatorIndex).trim(),
-          value: spec.slice(separatorIndex + 1).trim(),
-        };
-      }
-
-      return null;
-    });
-
-    if (
-      formattedSpecs.some(
-        (spec) =>
-          !spec ||
-          !spec.key ||
-          !spec.value
-      )
-    ) {
-      throw new Error(
-        'Specifications must use "Key: Value" format'
-      );
-    }
-
-    // ==========================================
-    // STEP 4: Upload image to AWS S3
-    // ==========================================
-    currentStep = "S3 image upload";
-
-    let imageKey = null;
-
-    if (imageFile) {
-
-      try {
-        imageKey = await uploadProductImage(imageFile);
-
-        console.log("[STEP 4 SUCCESS]", {
-          imageKey,
-        });
-      } catch (uploadError) {
-        console.error("[STEP 4 FAILED]", {
-          name: uploadError.name,
-          message: uploadError.message,
-          stack: uploadError.stack,
-        });
-
-        throw new Error(
-          `S3 image upload failed: ${uploadError.message}`,
-          { cause: uploadError }
-        );
-      }
-    } else {
-      console.log(
-        "[STEP 4 SKIPPED] No image selected"
-      );
-    }
-
-    // ==========================================
-    // STEP 5: Construct and inspect payload
-    // ==========================================
-    currentStep = "payload construction";
-
-    const payload = {
-      name: name.trim(),
-      slug,
-      description: description.trim() || null,
-      productType: productType || null,
-      productCategory: productCategory.trim() || null,
-      imageKey,
-      features: formattedFeatures,
-      specs: formattedSpecs,
-    };
-
-    console.table(
-      payload.features.map((feature, index) => ({
-        sort_order: index,
-        feature_text: feature,
-      }))
-    );
-
-    console.log("[product_specs] Specifications being sent:", {
-      count: payload.specs.length,
-      data: payload.specs,
-    });
-
-    console.table(
-      payload.specs.map((spec, index) => ({
-        sort_order: index,
-        spec_key: spec.key,
-        spec_value: spec.value,
-      }))
-    );
-
-    if (payload.features.length === 0) {
-      console.warn(
-        "[WARNING] No features will be sent to product_features"
-      );
-    }
-
-    if (payload.specs.length === 0) {
-      console.warn(
-        "[WARNING] No specifications will be sent to product_specs"
-      );
-    }
-
-    console.groupEnd();
-
-    // ==========================================
-    // STEP 6: Send POST request to Next.js API
-    // ==========================================
-    currentStep = "POST /api/products";
-
-    console.log(
-      "[STEP 6] Sending product to /api/products"
-    );
-
-    let response;
+    setSubmitting(true);
+    setFormError("");
+    setSuccessMessage("");
 
     try {
-      response = await fetch("/api/products", {
+      // ==========================================
+      // STEP 1: Validate authentication and name
+      // ==========================================
+
+      currentStep = "validation";
+
+      if (!isLoggedIn) {
+        throw new Error(
+          "You must be logged in to add products"
+        );
+      }
+
+      if (!name.trim()) {
+        throw new Error("Product name is required");
+      }
+
+      const slug = createSlug(name);
+
+      if (!slug) {
+        throw new Error("Invalid product name");
+      }
+
+      // ==========================================
+      // STEP 2: Validate video URL
+      // ==========================================
+
+      currentStep = "video URL validation";
+
+      const formattedVideoUrl = videoUrl.trim() || null;
+
+      if (formattedVideoUrl) {
+        if (formattedVideoUrl.length > 1000) {
+          throw new Error(
+            "Video URL must not exceed 1000 characters"
+          );
+        }
+
+        try {
+          const parsedUrl = new URL(formattedVideoUrl);
+
+          if (parsedUrl.protocol !== "https:") {
+            throw new Error("Invalid protocol");
+          }
+        } catch {
+          throw new Error(
+            "Please enter a valid HTTPS video URL"
+          );
+        }
+      }
+
+      // ==========================================
+      // STEP 3: Format features
+      // ==========================================
+
+      currentStep = "formatting features";
+
+      const formattedFeatures = features
+        .filter(
+          (feature) =>
+            typeof feature === "string" &&
+            feature.trim()
+        )
+        .map((feature) => feature.trim());
+
+      // ==========================================
+      // STEP 4: Format specifications
+      // ==========================================
+
+      currentStep = "formatting specifications";
+
+      const formattedSpecs = specs.map((spec) => {
+        if (
+          spec &&
+          typeof spec === "object" &&
+          !Array.isArray(spec)
+        ) {
+          return {
+            key: String(spec.key ?? "").trim(),
+            value: String(spec.value ?? "").trim(),
+          };
+        }
+
+        if (typeof spec === "string") {
+          const separatorIndex = spec.indexOf(":");
+
+          if (separatorIndex === -1) {
+            return null;
+          }
+
+          return {
+            key: spec.slice(0, separatorIndex).trim(),
+            value: spec.slice(separatorIndex + 1).trim(),
+          };
+        }
+
+        return null;
+      });
+
+      if (
+        formattedSpecs.some(
+          (spec) =>
+            !spec ||
+            !spec.key ||
+            !spec.value
+        )
+      ) {
+        throw new Error(
+          'Specifications must use "Key: Value" format'
+        );
+      }
+
+      // ==========================================
+      // STEP 5: Upload image to AWS S3
+      // ==========================================
+
+      currentStep = "S3 image upload";
+
+      let imageKey = null;
+
+      if (imageFile) {
+        imageKey = await uploadProductImage(imageFile);
+      }
+
+      // ==========================================
+      // STEP 6: Construct payload
+      // ==========================================
+
+      currentStep = "payload construction";
+
+      const payload = {
+        name: name.trim(),
+        slug,
+        description: description.trim() || null,
+        productType: productType || null,
+        productCategory: productCategory.trim() || null,
+        imageKey,
+        features: formattedFeatures,
+        specs: formattedSpecs,
+        video_url: formattedVideoUrl,
+      };
+
+      // ==========================================
+      // STEP 7: Send POST request
+      // ==========================================
+
+      currentStep = "POST /api/products";
+
+      const response = await fetch("/api/products", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -578,161 +545,114 @@ async function handleSubmit(event) {
         credentials: "same-origin",
         body: JSON.stringify(payload),
       });
-    } catch (networkError) {
-      console.error(
-        "[STEP 6 FAILED] Network request failed",
-        {
-          name: networkError.name,
-          message: networkError.message,
-          stack: networkError.stack,
+
+      // ==========================================
+      // STEP 8: Verify API response
+      // ==========================================
+
+      currentStep = "API response";
+
+      const result = await readApiResponse(response);
+
+      if (!response.ok) {
+        throw new Error(
+          result?.error || "Failed to create product"
+        );
+      }
+
+      productCreated = true;
+
+      // ==========================================
+      // STEP 9: Verify database insertion counts
+      // ==========================================
+
+      currentStep = "database verification";
+
+      const hasFeatureCounts =
+        Number.isInteger(result.featuresInserted) &&
+        Number.isInteger(result.verifiedFeatures);
+
+      const hasSpecCounts =
+        Number.isInteger(result.specsInserted) &&
+        Number.isInteger(result.verifiedSpecs);
+
+      let verificationWarning = false;
+
+      if (hasFeatureCounts) {
+        const featuresMatch =
+          result.featuresInserted === formattedFeatures.length &&
+          result.verifiedFeatures === formattedFeatures.length;
+
+        if (!featuresMatch) {
+          verificationWarning = true;
+          console.error("Product feature insertion mismatch");
         }
-      );
+      }
 
-      throw new Error(
-        `Network error while creating product: ${networkError.message}`,
-        { cause: networkError }
-      );
-    }
+      if (hasSpecCounts) {
+        const specsMatch =
+          result.specsInserted === formattedSpecs.length &&
+          result.verifiedSpecs === formattedSpecs.length;
 
+        if (!specsMatch) {
+          verificationWarning = true;
+          console.error("Product specification insertion mismatch");
+        }
+      }
 
-   // ==========================================
-   // STEP 7: Parse and verify API response
-   // ==========================================
-currentStep = "API response and database verification";
+      // ==========================================
+      // STEP 10: Reset form and close modal
+      // ==========================================
 
-let result;
+      currentStep = "form reset";
 
-try {
-  result = await readApiResponse(response);
-} catch (apiError) {
-  console.error("[STEP 7 FAILED]", {
-    status: response.status,
-    message: apiError.message,
-  });
-
-  throw apiError;
-}
-
-  const hasFeatureCounts =
-    Number.isInteger(result.featuresInserted) &&
-    Number.isInteger(result.verifiedFeatures);
-
-  const hasSpecCounts =
-    Number.isInteger(result.specsInserted) &&
-    Number.isInteger(result.verifiedSpecs);
-
-  if (!hasFeatureCounts || !hasSpecCounts) {
-    console.warn(
-      "[DATABASE VERIFICATION UNAVAILABLE] " +
-      "Backend did not return complete insertion counts."
-    );
-  } else {
-    const featuresMatch =
-      result.featuresInserted === formattedFeatures.length &&
-      result.verifiedFeatures === formattedFeatures.length;
-
-    const specsMatch =
-      result.specsInserted === formattedSpecs.length &&
-      result.verifiedSpecs === formattedSpecs.length;
-
-    if (featuresMatch) {
-      console.log(
-        "[product_features SUCCESS] All features verified"
-      );
-    } else {
-      console.error(
-        "[product_features MISMATCH] Expected:",
-        formattedFeatures.length,
-        "Inserted:",
-        result.featuresInserted,
-        "Verified:",
-        result.verifiedFeatures
-      );
-    }
-
-    if (specsMatch) {
-      console.log(
-        "[product_specs SUCCESS] All specifications verified"
-      );
-    } else {
-      console.error(
-        "[product_specs MISMATCH] Expected:",
-        formattedSpecs.length,
-        "Inserted:",
-        result.specsInserted,
-        "Verified:",
-        result.verifiedSpecs
-      );
-    }
-  }
-
-  console.groupEnd();
-
-  productCreated = true;
-
-    // ==========================================
-    // STEP 8: Reset form and close modal
-    // ==========================================
-    currentStep = "form reset";
-
-    resetForm();
-    setOpen(false);
-
-    setSuccessMessage(
-      "Product created successfully."
-    );
-
-    console.log("[STEP 8 SUCCESS] Form reset");
-
-    // ==========================================
-    // STEP 9: Refresh product catalog
-    // ==========================================
-    currentStep = "catalog refresh";
-
-    try {
-
-      await fetchProducts();
-
-    } catch (refreshError) {
-      console.error(
-        "[STEP 9 FAILED] Catalog refresh error:",
-        refreshError
-      );
+      resetForm();
+      setOpen(false);
 
       setSuccessMessage(
-        "Product created, but catalog refresh failed."
+        verificationWarning
+          ? "Product created, but some product details could not be verified."
+          : "Product created successfully."
       );
+
+      // ==========================================
+      // STEP 11: Refresh product catalog
+      // ==========================================
+
+      currentStep = "catalog refresh";
+
+      try {
+        await fetchProducts();
+      } catch (refreshError) {
+        console.error("Catalog refresh failed:", refreshError);
+
+        setSuccessMessage(
+          verificationWarning
+            ? "Product created, but detail verification and catalog refresh require attention."
+            : "Product created, but catalog refresh failed."
+        );
+      }
+
+    } catch (error) {
+      console.error(
+        `Product creation failed at ${currentStep}:`,
+        error
+      );
+
+      if (productCreated) {
+        setSuccessMessage(
+          "Product was created, but a later step failed."
+        );
+      } else {
+        setFormError(
+          `Failed at ${currentStep}: ${error.message}`
+        );
+      }
+
+    } finally {
+      setSubmitting(false);
     }
-
-  } catch (error) {
-    console.error("PRODUCT CREATION FAILED", {
-      step: currentStep,
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
-      cause: error.cause,
-    });
-
-    if (productCreated) {
-      setSuccessMessage(
-        "Product was created, but a later step failed."
-      );
-    } else {
-      setFormError(
-        `Failed at ${currentStep}: ${error.message}`
-      );
-    }
-
-  } finally {
-    console.log("[FINAL] Submission finished", {
-      lastStep: currentStep,
-      productCreated,
-    });
-
-    setSubmitting(false);
-    console.groupEnd();
   }
-}
 
 
   return (
@@ -888,16 +808,19 @@ try {
             Add Product
           </h2>
 
-          {/* REMOVED:
-              <form className="mt-4 w-full min-w-0 space-y-4">
-             REPLACED: Form now submits through handleSubmit.
-          */}
 
           <form
             onSubmit={handleSubmit}
             className="mt-4 w-full min-w-0 space-y-4"
           >
             {/* Product Name */}
+
+            <label
+                htmlFor="product-image"
+                className="mb-2 block font-medium"
+            >
+              Product Name
+            </label>
 
             <input
               type="text"
@@ -936,7 +859,43 @@ try {
               )}
             </div>
 
+           {/* Product Video URL */}
+
+            <div>
+              <label
+                htmlFor="product-video"
+                className="mb-2 block font-medium"
+              >
+                Product Video URL
+                <span className="ml-2 text-sm font-normal text-gray-500">
+                  (Optional)
+                </span>
+              </label>
+
+              <input
+                id="product-video"
+                type="url"
+                placeholder="https://example.com/video.mp4"
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                maxLength={1000}
+                className="block w-full min-w-0 max-w-full rounded-lg border p-3 text-base"
+              />
+
+              <p className="mt-1 text-xs text-gray-500">
+                Enter a valid video URL. Leave blank if the
+                product does not have a video.
+              </p>
+            </div>
+
             {/* Product Category */}
+
+            <label
+                htmlFor="product-image"
+                className="mb-2 block font-medium"
+             >
+                Product Category
+            </label>
 
             <input
               type="text"
@@ -949,6 +908,13 @@ try {
             />
 
             {/* Product Description */}
+
+            <label
+                htmlFor="product-image"
+                className="mb-2 block font-medium"
+             >
+                Product Description
+            </label>
 
             <textarea
               placeholder="Product Description"
@@ -1005,12 +971,6 @@ try {
             )}
 
             {/* Submit Button */}
-
-            {/* REMOVED:
-                <button className="w-full rounded-lg bg-blue-600 py-2 text-white">
-                  Submit
-                </button>
-            */}
 
             <button
               type="submit"
