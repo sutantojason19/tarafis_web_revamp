@@ -14,10 +14,6 @@ export default function EquipmentPage() {
       title: "Ultrasound",
       img: "/ultrasound.png",
     },
-    {
-      title: "Medtronic Diabetes",
-      img: "/medtronic.png",
-    },
   ];
 
   return (

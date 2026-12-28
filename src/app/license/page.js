@@ -40,43 +40,74 @@ export default function LicensePage() {
 
         {/* Card Grid */}
         <Link href="/products">
-        <div className="mt-12 max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-10">
+          {/* Card Grid */}
+          <div
+            className="mt-12 flex justify-center items-center"
+            style={{
+              width: "100%",
+            }}
+          >
             {[
-            { title: "Sinomed China", img: "/sinomed.png" },
-            { title: "Biocom Singapore", img: "/biocom.png" },
-            ].map((item, index) => (
-            <div
-                key={index}
-                className="
-                relative overflow-hidden
-                rounded-2xl shadow-lg
-                h-[260px] md:h-[280px]
-                bg-cover bg-center
-                flex items-end justify-center
-                pb-4
-                "
-                style={{ backgroundImage: `url('${item.img}')` }}
-            >
-                {/* Optional dark overlay for readability */}
-                <div className="absolute inset-0 bg-black/40" />
-
-                {/* Card Content */}
-                <div className="relative z-10 flex flex-col items-center gap-3 px-4 text-center">
-                <h3 className="text-white font-semibold text-2xl md:text-2xl leading-snug">
-                    {item.title}
-                </h3>
-                <Button
-                    variant="white2"
-                    size="pill2"
-                    className="px-3 py-1.5 text-[10px] text-white rounded-full md:text-xs font-medium rounded-full"
+              { title: "Sinomed China", img: "/sinomed.png" },
+              // { title: "Biocom Singapore", img: "/biocom.png" },
+            ].map((item) => (
+              <Link
+                key={item.title}
+                href="/products"
+                className="block"
+                style={{
+                  width: "100%",
+                  maxWidth: "420px",
+                  margin: "0 auto",
+                }}
+              >
+                <div
+                  className="
+                    relative overflow-hidden
+                    rounded-2xl shadow-lg
+                    h-[260px] md:h-[280px]
+                    bg-cover bg-center
+                    flex items-end justify-center
+                    pb-4
+                  "
+                  style={{
+                    backgroundImage: `url('${item.img}')`,
+                    width: "100%",
+                  }}
                 >
-                    View Catalog
-                </Button>
+                  {/* Background Overlay */}
+                  <div className="absolute inset-0 bg-black/40" />
 
+                  {/* Card Content */}
+                  <div
+                    className="
+                      relative z-10
+                      flex flex-col items-center
+                      gap-3 px-4 text-center
+                    "
+                  >
+                    <h3 className="text-white font-semibold text-2xl leading-snug">
+                      {item.title}
+                    </h3>
+
+                    <span
+                      className="
+                        px-3 py-1.5
+                        text-[10px] md:text-xs
+                        text-white font-medium
+                        rounded-full border border-white
+                        hover:bg-white hover:text-black
+                        transition-colors duration-200
+                      "
+                    >
+                      View Catalog
+                    </span>
+                  </div>
                 </div>
-            </div>
+              </Link>
             ))}
-        </div>
+          </div>
+         
         </Link>
        </div>
 

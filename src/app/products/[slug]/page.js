@@ -466,7 +466,6 @@ useEffect(() => {
             videoUrl={activeVideoUrl}
           />
         )}
-
     </main>
   );
 }

@@ -15,11 +15,11 @@ export default function ConsumablesPage() {
       img: "/consum_dasol.jpg",
       videoUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1",
     },
-    {
-      title: "Anscare",
-      img: "/consum_anscare.png",
-      videoUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1",
-    },
+    // {
+    //   title: "Anscare",
+    //   img: "/consum_anscare.png",
+    //   videoUrl: "https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1",
+    // },
     {
       title: "Surgical Shoes",
       img: "/consum_shoes.png",
@@ -68,8 +68,7 @@ export default function ConsumablesPage() {
         {/* Hero Content */}
         <div className="relative z-10 w-full min-w-0 max-w-3xl">
 
-          <h1
-            className="
+          <h1 className="
               font-bold leading-tight
               text-3xl sm:text-4xl
               md:text-5xl lg:text-6xl
@@ -143,40 +142,30 @@ export default function ConsumablesPage() {
           {/* Responsive Partner Cards */}
           <div
             className="
-              grid grid-cols-1
-              sm:grid-cols-2 lg:grid-cols-3
+              grid grid-cols-1 sm:grid-cols-2
+              w-full max-w-[840px] mx-auto
               gap-5 md:gap-6 xl:gap-10
               mt-8 md:mt-12 lg:mt-14
               items-stretch
             "
           >
-            {cards.map((item, index) => (
+            {cards.map((item) => (
               <div
                 key={item.title}
-                className={`
+                className="
                   relative overflow-hidden
                   rounded-2xl shadow-xl
+
                   w-full min-w-0
+
                   min-h-[260px]
                   sm:min-h-[280px]
                   lg:min-h-[315px]
+
                   flex items-center justify-center
                   bg-cover bg-center bg-no-repeat
                   px-4 py-8
-
-                  ${
-                    index === cards.length - 1 &&
-                    cards.length % 2 !== 0
-                      ? `
-                        sm:col-span-2
-                        sm:max-w-[380px]
-                        sm:justify-self-center
-                        lg:col-span-1
-                        lg:max-w-none
-                      `
-                      : ""
-                  }
-                `}
+                "
                 style={{
                   backgroundImage: `url('${item.img}')`,
                 }}
